@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    <style>
+        body { display: flex; flex-direction: column; align-items: center; background: #f0f0f0; }
+        canvas { border: 1px solid #ccc; background: white; }
+        .controls { margin: 10px; }
+        button { padding: 10px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="controls">
+        <button onclick="setMode('select')">Select/Move</button>
+        <button onclick="setMode('draw')">Freehand</button>
+        <button onclick="addRect()">Add 100px Square</button>
+        <button onclick="rotatePlane()">Rotate Plane 45°</button>
+        <button onclick="clearCanvas()">Clear</button>
+    </div>
+    
+    <canvas id="c" width="800" height="600"></canvas>
+    
+    <div id="info">Select an object to see details</div>
+
+    <script>
+        // 1. Initialize the canvas
+        const canvas = new fabric.Canvas('c');
+        
+        // 2. Mode Switching Logic
+        function setMode(mode) {
+            if (mode === 'draw') {
+                canvas.isDrawingMode = true;
+                canvas.freeDrawingBrush.width = 5;
+                canvas.freeDrawingBrush.color = "blue";
+            } else {
+                canvas.isDrawingMode = false;
+            }
+        }
+
+        // 3. defined Shape Construction
+        function addRect() {
+            const rect = new fabric.Rect({
+                left: 100, top: 100, fill: 'transparent', 
+                stroke: 'red', width: 100, height: 100, strokeWidth: 2
+            });
+            canvas.add(rect);
+        }
+
+        // 4. Rotate the Plane (The whole group)
+        function rotatePlane() {
+            // In a real app, you'd rotate the viewport, 
+            // but here we rotate the objects to simulate it
+            const activeObj = canvas.getActiveObject();
+            if(activeObj) {
+                activeObj.rotate(activeObj.angle + 45);
+                canvas.requestRenderAll();
+            } else {
+               // If nothing selected, rotate the whole canvas container (CSS)
+               // or iterate all objects and rotate them around center
+               alert("Select an object to rotate, or implement Viewport rotation!");
+            }
+        }
+
+        function clearCanvas() { canvas.clear(); }
+
+        // 5. The "Measurement" Logic
+        canvas.on('selection:created', showInfo);
+        canvas.on('object:modified', showInfo);
+
+        function showInfo(e) {
+            const obj = e.selected ? e.selected[0] : e.target;
+            if (!obj) return;
+            
+            // Calculate details
+            const width = (obj.width * obj.scaleX).toFixed(2);
+            const height = (obj.height * obj.scaleY).toFixed(2);
+            const angle = (obj.angle).toFixed(2);
+
+            document.getElementById('info').innerText = 
+                `Width: ${width}px | Height: ${height}px | Rotation: ${angle}°`;
+        }
+    </script>
+</body>
+</html>
