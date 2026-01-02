@@ -3,82 +3,178 @@
 <head>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
     <style>
-        body { display: flex; flex-direction: column; align-items: center; background: #f0f0f0; }
-        canvas { border: 1px solid #ccc; background: white; }
-        .controls { margin: 10px; }
-        button { padding: 10px; cursor: pointer; }
+        body { 
+            font-family: sans-serif; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            background: #e0e0e0; 
+            margin: 0; padding: 20px;
+        }
+        
+        /* The Toolbar */
+        .controls { 
+            margin-bottom: 15px; 
+            background: white; 
+            padding: 10px; 
+            border-radius: 8px; 
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        button { 
+            padding: 10px 15px; 
+            cursor: pointer; 
+            border: 1px solid #ccc; 
+            background: #f9f9f9; 
+            border-radius: 4px;
+            font-weight: bold;
+        }
+
+        /* Highlight the active button */
+        button.active {
+            background: #007bff;
+            color: white;
+            border-color: #0056b3;
+        }
+
+        /* The Drawing Area */
+        .canvas-container { 
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2); 
+            background: white;
+        }
+
+        #info-panel {
+            margin-top: 10px;
+            padding: 10px;
+            background: #333;
+            color: #00ff9d;
+            border-radius: 4px;
+            font-family: monospace;
+            min-width: 300px;
+            text-align: center;
+        }
     </style>
 </head>
 <body>
 
     <div class="controls">
-        <button onclick="setMode('select')">Select/Move</button>
-        <button onclick="setMode('draw')">Freehand</button>
-        <button onclick="addRect()">Add 100px Square</button>
-        <button onclick="rotatePlane()">Rotate Plane 45°</button>
-        <button onclick="clearCanvas()">Clear</button>
+        <button id="btn-draw" onclick="setMode('draw')">✏️ Freehand</button>
+        <button id="btn-select" onclick="setMode('select')">✋ Select & Measure</button>
+        <button onclick="addShape('rect')">⬜ Add Square</button>
+        <button onclick="addShape('circle')">⚪ Add Circle</button>
+        <button onclick="clearCanvas()" style="color: red;">❌ Clear All</button>
     </div>
     
     <canvas id="c" width="800" height="600"></canvas>
     
-    <div id="info">Select an object to see details</div>
+    <div id="info-panel">Draw something or Select to measure</div>
 
     <script>
-        // 1. Initialize the canvas
-        const canvas = new fabric.Canvas('c');
-        
-        // 2. Mode Switching Logic
+        // 1. Setup Canvas with a Grid Background logic
+        const canvas = new fabric.Canvas('c', {
+            isDrawingMode: true, // <--- IMPORTANT: Starts in drawing mode
+            backgroundColor: 'white'
+        });
+
+        // Create a simple grid pattern programmatically
+        function drawGrid() {
+            const gridSize = 50;
+            const width = canvas.width;
+            const height = canvas.height;
+            // Clear existing grid if any (simple approach)
+            // Ideally we use a background image, but drawing lines works for prototypes
+            for (let i = 0; i < (width / gridSize); i++) {
+                canvas.add(new fabric.Line([ i * gridSize, 0, i * gridSize, height], { stroke: '#ddd', selectable: false, evented: false }));
+                canvas.add(new fabric.Line([ 0, i * gridSize, width, i * gridSize], { stroke: '#ddd', selectable: false, evented: false }));
+            }
+        }
+        // drawGrid(); // Uncomment this line if you want a grid immediately
+
+        // 2. Setup The Brush (The Ink)
+        canvas.freeDrawingBrush = new fabric.PencilBrush(canvas);
+        canvas.freeDrawingBrush.width = 4;
+        canvas.freeDrawingBrush.color = "blue";
+
+        // 3. Mode Switching System
+        const btnDraw = document.getElementById('btn-draw');
+        const btnSelect = document.getElementById('btn-select');
+
         function setMode(mode) {
             if (mode === 'draw') {
                 canvas.isDrawingMode = true;
-                canvas.freeDrawingBrush.width = 5;
-                canvas.freeDrawingBrush.color = "blue";
+                btnDraw.classList.add('active');
+                btnSelect.classList.remove('active');
+                document.getElementById('info-panel').innerText = "Mode: Freehand Drawing";
             } else {
                 canvas.isDrawingMode = false;
+                btnDraw.classList.remove('active');
+                btnSelect.classList.add('active');
+                document.getElementById('info-panel').innerText = "Mode: Select objects to measure them";
             }
         }
 
-        // 3. defined Shape Construction
-        function addRect() {
-            const rect = new fabric.Rect({
-                left: 100, top: 100, fill: 'transparent', 
-                stroke: 'red', width: 100, height: 100, strokeWidth: 2
-            });
-            canvas.add(rect);
-        }
+        // Initialize button visual state
+        setMode('draw');
 
-        // 4. Rotate the Plane (The whole group)
-        function rotatePlane() {
-            // In a real app, you'd rotate the viewport, 
-            // but here we rotate the objects to simulate it
-            const activeObj = canvas.getActiveObject();
-            if(activeObj) {
-                activeObj.rotate(activeObj.angle + 45);
-                canvas.requestRenderAll();
-            } else {
-               // If nothing selected, rotate the whole canvas container (CSS)
-               // or iterate all objects and rotate them around center
-               alert("Select an object to rotate, or implement Viewport rotation!");
+        // 4. Add Defined Shapes
+        function addShape(type) {
+            // Switch to select mode so we can move the new shape immediately
+            setMode('select'); 
+            
+            let shape;
+            if(type === 'rect') {
+                shape = new fabric.Rect({
+                    left: 350, top: 250, 
+                    fill: 'rgba(255,0,0,0.3)', // Semi-transparent red
+                    stroke: 'red', width: 100, height: 100, strokeWidth: 2
+                });
+            } else if (type === 'circle') {
+                shape = new fabric.Circle({
+                    left: 350, top: 250, 
+                    fill: 'rgba(0,0,255,0.3)', 
+                    stroke: 'blue', radius: 50, strokeWidth: 2
+                });
             }
+            canvas.add(shape);
+            canvas.setActiveObject(shape); // Automatically select it
         }
 
-        function clearCanvas() { canvas.clear(); }
+        function clearCanvas() {
+            canvas.clear();
+            canvas.setBackgroundColor('white', canvas.renderAll.bind(canvas));
+            // If you want grid back after clear, call drawGrid() here
+        }
 
-        // 5. The "Measurement" Logic
-        canvas.on('selection:created', showInfo);
-        canvas.on('object:modified', showInfo);
+        // 5. The Inspector (Measurement Logic)
+        canvas.on('selection:created', updateMeasure);
+        canvas.on('selection:updated', updateMeasure);
+        canvas.on('object:modified', updateMeasure); // Updates as you resize/rotate
 
-        function showInfo(e) {
+        function updateMeasure(e) {
             const obj = e.selected ? e.selected[0] : e.target;
             if (!obj) return;
-            
-            // Calculate details
-            const width = (obj.width * obj.scaleX).toFixed(2);
-            const height = (obj.height * obj.scaleY).toFixed(2);
-            const angle = (obj.angle).toFixed(2);
 
-            document.getElementById('info').innerText = 
-                `Width: ${width}px | Height: ${height}px | Rotation: ${angle}°`;
+            let details = "";
+            
+            // Basic Geometry Math
+            const angle = (obj.angle % 360).toFixed(1);
+            
+            if (obj.type === 'rect') {
+                const w = (obj.width * obj.scaleX).toFixed(0);
+                const h = (obj.height * obj.scaleY).toFixed(0);
+                const area = (w * h).toLocaleString();
+                details = `Rectangle | W: ${w}px | H: ${h}px | Area: ${area}px² | Angle: ${angle}°`;
+            } 
+            else if (obj.type === 'circle') {
+                const r = (obj.radius * obj.scaleX).toFixed(0);
+                const area = (Math.PI * r * r).toFixed(0);
+                details = `Circle | Radius: ${r}px | Area: ${area}px²`;
+            } 
+            else if (obj.type === 'path') {
+                details = `Freehand Sketch | Left: ${obj.left.toFixed(0)}, Top: ${obj.top.toFixed(0)}`;
+            }
+
+            document.getElementById('info-panel').innerText = details;
         }
     </script>
 </body>
